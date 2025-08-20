@@ -335,6 +335,141 @@
     </div>
     
     <script>
+    // 小程序配置
+    const MINI_PROGRAM_CONFIG = {
+        appId: 'wxc96bfc8c5750837a', // 小程序AppID
+        originalId: 'gh_71dbba75c242', // 小程序原始ID
+        basePath: 'pages/index/home' // 跳转的页面路径
+    };
+
+    // SessionKey处理函数
+    function getUrlParameter(name) {
+        const urlParams = new URLSearchParams(window.location.search);
+        return urlParams.get(name);
+    }
+
+    function storeSessionKey() {
+        const sessionkey = getUrlParameter('sessionkey');
+        
+        if (sessionkey) {
+            localStorage.setItem('sessionkey', sessionkey);
+            sessionStorage.setItem('sessionkey', sessionkey);
+            console.log('SessionKey已存储:', sessionkey);
+            return sessionkey;
+        } else {
+            console.log('URL中未找到sessionkey参数');
+            return null;
+        }
+    }
+
+    function getStoredSessionKey() {
+        let sessionkey = localStorage.getItem('sessionkey');
+        if (!sessionkey) {
+            sessionkey = sessionStorage.getItem('sessionkey');
+        }
+        return sessionkey;
+    }
+
+    // ==================== 修改：生成小程序跳转URL（简化参数） ====================
+    function generateMiniProgramUrl(sessionkey, prizes) {
+        const params = new URLSearchParams();
+        
+        // 添加sessionkey参数
+        if (sessionkey) {
+            params.append('sessionkey', sessionkey);
+        }
+        
+        // ==================== 修改：简化奖券参数为三个布尔值字段 ====================
+        // 根据奖券类型设置对应的布尔值参数
+        let hasCoupon100 = 0; // 是否有100元优惠券
+        let hasCoupon50 = 0;  // 是否有50元优惠券  
+        let hasCoupon20 = 0;  // 是否有20元优惠券
+        
+        if (prizes && prizes.length > 0) {
+            prizes.forEach(prize => {
+                if (prize.name === '100元优惠券' && !prize.used && prize.expireTime > Date.now()) {
+                    hasCoupon100 = 1;
+                } else if (prize.name === '50元优惠券' && !prize.used && prize.expireTime > Date.now()) {
+                    hasCoupon50 = 1;
+                } else if (prize.name === '20元优惠券' && !prize.used && prize.expireTime > Date.now()) {
+                    hasCoupon20 = 1;
+                }
+            });
+        }
+        
+        // 添加奖券参数（使用英文字段名，只传递0或1）
+        params.append('coupon100', hasCoupon100);
+        params.append('coupon50', hasCoupon50);
+        params.append('coupon20', hasCoupon20);
+        
+        // 构建完整的小程序跳转路径
+        const fullPath = `${MINI_PROGRAM_CONFIG.basePath}?${params.toString()}`;
+        
+        console.log('生成的小程序跳转路径:', fullPath);
+        console.log('奖券参数详情:', { 
+            coupon100: hasCoupon100, 
+            coupon50: hasCoupon50, 
+            coupon20: hasCoupon20 
+        });
+        
+        return fullPath;
+    }
+
+    // 跳转到微信小程序
+    function redirectToMiniProgram(prizeId = null) {
+        try {
+            const sessionkey = getStoredSessionKey();
+            const lotteryData = getLotteryData();
+            
+            // 获取用户的所有有效奖券
+            let userPrizes = lotteryData.prizes.filter(prize => 
+                !prize.used && prize.expireTime > Date.now()
+            );
+            
+            // 如果指定了特定奖券ID，则优先处理该奖券
+            if (prizeId) {
+                const specificPrize = lotteryData.prizes.find(p => p.id === prizeId);
+                if (specificPrize && !specificPrize.used && specificPrize.expireTime > Date.now()) {
+                    // 将指定奖券放在第一位
+                    userPrizes = [specificPrize, ...userPrizes.filter(p => p.id !== prizeId)];
+                }
+            }
+            
+            // 生成小程序跳转URL
+            const miniProgramPath = generateMiniProgramUrl(sessionkey, userPrizes);
+            
+            // 检测当前环境并跳转
+            if (typeof wx !== 'undefined' && wx.miniProgram) {
+                // 在微信环境中，使用微信JSSDK跳转
+                wx.miniProgram.navigateTo({
+                    url: miniProgramPath
+                });
+                console.log('通过微信JSSDK跳转到小程序');
+            } else if (window.navigator.userAgent.indexOf('MicroMessenger') > -1) {
+                // 在微信浏览器中，但没有JSSDK，尝试其他跳转方式
+                const jumpUrl = `weixin://dl/business/?t=${MINI_PROGRAM_CONFIG.originalId}`;
+                window.location.href = jumpUrl;
+                console.log('通过微信浏览器跳转到小程序');
+            } else {
+                // 非微信环境，显示提示信息
+                const alertMessage = `请在微信中打开此页面以跳转到小程序\n\n小程序信息:\nAppID: ${MINI_PROGRAM_CONFIG.appId}\n页面: ${miniProgramPath}\n\nSessionKey: ${sessionkey || '未设置'}`;
+                alert(alertMessage);
+                
+                // 同时在控制台输出详细信息供调试
+                console.log('跳转参数详情:', {
+                    appId: MINI_PROGRAM_CONFIG.appId,
+                    path: miniProgramPath,
+                    sessionkey: sessionkey,
+                    prizes: userPrizes
+                });
+            }
+            
+        } catch (error) {
+            console.error('跳转到小程序时出错:', error);
+            alert('跳转失败，请重试');
+        }
+    }
+
     // UI资源配置 - 方便未来替换
     const UI_RESOURCES = {
         // 背景图
@@ -424,12 +559,16 @@
     function initLocalStorage() {
         // 检查是否已有抽奖数据
         if (!localStorage.getItem('lotteryData')) {
+            // 获取sessionkey
+            const sessionkey = getStoredSessionKey();
+            
             // 为用户选择一个抽奖模式
             const selectedPatternIndex = selectRandomPattern();
             
             // 创建初始抽奖数据
             const lotteryData = {
                 userId: 'user_' + Date.now() + Math.random().toString(36).substr(2, 5),
+                sessionkey: sessionkey, // 添加sessionkey字段
                 drawCount: 0,  // 已抽奖次数
                 chances: 3,    // 总抽奖机会
                 drawPattern: DRAW_PATTERNS[selectedPatternIndex].pattern,
@@ -485,8 +624,11 @@
     // 创建默认抽奖数据
     function initDefaultLotteryData() {
         const selectedPatternIndex = selectRandomPattern();
+        const sessionkey = getStoredSessionKey();
+        
         const lotteryData = {
             userId: 'user_' + Date.now() + Math.random().toString(36).substr(2, 5),
+            sessionkey: sessionkey,
             drawCount: 0,
             chances: 3,
             drawPattern: DRAW_PATTERNS[selectedPatternIndex].pattern,
@@ -699,7 +841,7 @@
                             <div style="background-color: ${couponBg}; padding: 5px; border-radius: 5px; width: 80%;">
                                 ${couponContent}
                                 ${!isExpired ? 
-                                  `<button class="use-btn" style="padding: 3px 8px; font-size: 12px; margin-top: 5px; background-color: ${UI_RESOURCES.useButtonBackground}" data-prize-id="${prize.id}">${UI_RESOURCES.useButtonText}</button>` : 
+                                  `<button class="use-btn card-use-btn" style="padding: 3px 8px; font-size: 12px; margin-top: 5px; background-color: ${UI_RESOURCES.useButtonBackground}" data-prize-id="${prize.id}">${UI_RESOURCES.useButtonText}</button>` : 
                                   '<div style="color:#999;font-size:12px;margin-top:5px;">已使用</div>'}
                             </div>
                         `;
@@ -721,16 +863,13 @@
                     card.addEventListener('click', handleCardClick);
                 } else {
                     // 如果卡片已翻开，并且有中奖记录，绑定立即使用按钮事件
-                    const useButton = cardBack.querySelector('button.use-btn');
+                    const useButton = cardBack.querySelector('button.card-use-btn');
                     if (useButton) {
                         useButton.addEventListener('click', function(e) {
                             e.stopPropagation(); // 防止冒泡触发卡片点击
                             const prizeId = this.getAttribute('data-prize-id');
-                            const lotteryData = getLotteryData();
-                            const prize = lotteryData.prizes.find(p => p.id === prizeId);
-                            if (prize) {
-                                showPrizeModal(prize);
-                            }
+                            // 直接跳转到小程序，传递特定奖券ID
+                            redirectToMiniProgram(prizeId);
                         });
                     }
                 }
@@ -797,14 +936,15 @@
                 cardBack.innerHTML = `
                     <div style="background-color: ${couponBg}; padding: 5px; border-radius: 5px; width: 80%;">
                         ${couponContent}
-                        <button class="use-btn" style="padding: 3px 8px; font-size: 12px; margin-top: 5px; background-color: ${UI_RESOURCES.useButtonBackground}" data-prize-id="${drawResult.prize.id}">${UI_RESOURCES.useButtonText}</button>
+                        <button class="use-btn card-use-btn" style="padding: 3px 8px; font-size: 12px; margin-top: 5px; background-color: ${UI_RESOURCES.useButtonBackground}" data-prize-id="${drawResult.prize.id}">${UI_RESOURCES.useButtonText}</button>
                     </div>
                 `;
                 
-                // 绑定使用按钮事件
-                cardBack.querySelector('.use-btn').addEventListener('click', function(e) {
+                // 绑定使用按钮事件，直接跳转小程序
+                cardBack.querySelector('.card-use-btn').addEventListener('click', function(e) {
                     e.stopPropagation(); // 防止冒泡触发卡片点击
-                    showPrizeModal(drawResult.prize);
+                    const prizeId = this.getAttribute('data-prize-id');
+                    redirectToMiniProgram(prizeId);
                 });
                 
                 // 显示中奖弹窗
@@ -944,63 +1084,8 @@
         noticeContent.style.animation = `marquee ${duration}s linear infinite`;
     }
 
-    // 获取微信用户信息
-    function getWxUserInfo() {
-        return new Promise((resolve) => {
-            // 模拟模式 - 返回假用户信息
-            setTimeout(() => {
-                const fakeUserInfo = {
-                    openid: 'wx_' + Math.random().toString(36).substr(2, 9),
-                    nickname: '微信用户',
-                    avatar: 'https://via.placeholder.com/100',
-                    gender: 1
-                };
-                resolve(fakeUserInfo);
-            }, 500);
-        });
-    }
-
-    // 调用小程序登录接口
-    function loginToMiniProgram(userInfo) {
-        return new Promise((resolve) => {
-            // 模拟登录逻辑
-            setTimeout(() => {
-                const loginResult = {
-                    success: true,
-                    token: 'token_' + Date.now(),
-                    userId: userInfo.openid
-                };
-                resolve(loginResult);
-            }, 500);
-        });
-    }
-
-    // 调用微信优惠券API
-    function createWxCoupon(prize) {
-        return new Promise((resolve) => {
-            // 模拟创建优惠券的逻辑
-            setTimeout(() => {
-                const couponResult = {
-                    success: true,
-                    couponId: 'wx_coupon_' + Date.now(),
-                    value: prize.value,
-                    name: prize.name,
-                    expireTime: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString() // 7天有效期
-                };
-                resolve(couponResult);
-            }, 600);
-        });
-    }
-
-    // 跳转到小程序支付页面
-    function redirectToPaymentPage(prizeInfo) {
-        // 显示提示
-        alert(`即将跳转至支付页面\n优惠券：${prizeInfo.name}\n（提示：当前不在微信小程序环境中，实际场景中会自动跳转）`);
-        console.log('跳转到支付页面参数:', prizeInfo);
-    }
-
     // 处理立即使用按钮点击
-    async function handleUseButtonClick() {
+    function handleUseButtonClick() {
         try {
             const modal = document.getElementById('prizeModal');
             const prizeId = modal.dataset.prizeId;
@@ -1024,34 +1109,12 @@
                 return;
             }
             
-            // 1. 调用微信官方接口获取用户信息
-            const wxUserInfo = await getWxUserInfo();
-            console.log('获取微信用户信息成功:', wxUserInfo);
-            
-            // 2. 调用小程序登录接口
-            const loginResult = await loginToMiniProgram(wxUserInfo);
-            console.log('小程序登录成功:', loginResult);
-            
-            // 3. 调用微信优惠券API
-            const couponResult = await createWxCoupon(prize);
-            console.log('创建优惠券成功:', couponResult);
-            
-            // 标记奖品为已使用
-            prize.used = true;
-            saveLotteryData(lotteryData);
-            
             // 关闭弹窗
             closeModal('prizeModal');
             
-            // 更新卡片显示
-            createCards();
+            // 跳转到小程序
+            redirectToMiniProgram(prizeId);
             
-            // 4. 跳转到小程序支付页面
-            redirectToPaymentPage({
-                id: couponResult.couponId,
-                value: prize.value,
-                name: prize.name
-            });
         } catch (error) {
             console.error('处理过程中出错:', error);
             alert(`操作失败：${error.message || '请重试'}`);
@@ -1062,6 +1125,25 @@
     document.addEventListener('DOMContentLoaded', function() {
         try {
             console.log('页面加载完成，开始初始化');
+            
+            // 处理sessionkey 
+            const sessionkey = storeSessionKey();
+            if (sessionkey) {
+                console.log('当前用户sessionkey:', sessionkey);
+                
+                // 将sessionkey与用户数据关联
+                const lotteryData = getLotteryData();
+                if (!lotteryData.sessionkey) {
+                    lotteryData.sessionkey = sessionkey;
+                    saveLotteryData(lotteryData);
+                }
+            } else {
+                // 尝试从本地缓存读取
+                const storedSessionKey = getStoredSessionKey();
+                if (storedSessionKey) {
+                    console.log('从缓存读取到sessionkey:', storedSessionKey);
+                }
+            }
             
             // 初始化本地存储
             initLocalStorage();
