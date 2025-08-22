@@ -1,6 +1,10 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+    <!-- 微信 JS-SDK -->
+    <script type="text/javascript" src="https://res.wx.qq.com/open/js/jweixin-1.4.0.js"></script>
+    <!-- uni-app webview SDK -->
+    <script type="text/javascript" src="https://js.cdn.aliyun.dcloud.net.cn/dev/uni-app/uni.webview.1.5.2.js"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>抽奖活动</title>
@@ -10,154 +14,347 @@
             padding: 0;
             box-sizing: border-box;
         }
+
         body {
             font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-            background-color: #f5f5f5;
+            /* 多重背景叠加：棋盘格 + 透明度渐变 + 颜色渐变 */
+            background: 
+                /* 从上到下的透明度渐变遮罩 */
+                linear-gradient(to bottom, rgba(255,255,255,0) 0%, rgba(255,255,255,0.3) 70%, rgba(255,255,255,0.8) 100%),
+                /* 真正的棋盘格 */
+                repeating-conic-gradient(
+                    #fff1 0% 25%, 
+                    transparent 0% 50%
+                ) 0 0/13.34vw 13.34vw,
+                /* 主色调渐变 */
+                linear-gradient(to bottom,  #771BF3 0%, #DDB7ED 50%, #FEFFFF 100%);
             color: #333;
+            min-height: 100vh;
         }
+
         .container {
-            max-width: 750px;
+            max-width: 100vw;
             margin: 0 auto;
             position: relative;
+            min-height: 100vh;
         }
+
+        /* 弹幕公告区域 - 新样式 */
+        .notice-section {
+            position: fixed;
+            top: 90px;
+            left: 0;
+            right: 0;
+            height: 25px;
+            overflow: hidden;
+            z-index: 100;
+        }
+
+        /* 弹幕容器 */
+        .danmaku-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 单条弹幕样式 - 移除animation */
+        .danmaku-item {
+            position: absolute;
+            background: linear-gradient(90deg, rgba(255, 37, 146, 0.3) 0%, rgba(255, 107, 168, 0.4) 50%, rgba(255, 179, 209, 0.3) 100%);
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            line-height: 21px;
+            white-space: nowrap;
+            z-index: 10;
+            top: 2px;
+            /* 移除animation相关属性，改用JavaScript控制 */
+        }
+
+        /* 移除弹幕动画关键帧 */
+        /* 移除所有nth-child的animation-delay */
+
+        /* 头部区域 - 修改为支持图片布局 */
         .header {
             position: relative;
-            height: 180px;
-            background-color: #e5498b;
-            color: white;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            font-size: 24px;
-        }
-        .notice-bar {
-            background-color: #e5498b;
-            color: white;
-            padding: 8px 12px;
-            overflow: hidden;
-            position: relative;
-            height: 36px;
-        }
-        .notice-content {
-            position: absolute;
-            white-space: nowrap;
-            animation: marquee 15s linear infinite;
-        }
-        @keyframes marquee {
-            0% { transform: translateX(100%); }
-            100% { transform: translateX(-100%); }
-        }
-        .rules-btn {
-            position: absolute;
-            right: 0;
-            top: 40%;
-            background-color: white;
-            padding: 10px;
-            writing-mode: vertical-rl;
-            text-orientation: mixed;
-            z-index: 10;
-            box-shadow: -2px 0 5px rgba(0,0,0,0.1);
-        }
-        .lottery-container {
-            padding: 20px;
-            background-color: white;
-        }
-        .chances {
+            padding: 2vh 5vw 4vh;
             text-align: center;
-            font-size: 18px;
-            margin: 10px 0 20px;
+            color: white;
+            overflow: hidden;
+            margin-top: 120px; /* 为固定弹幕留出空间 */
+        }
+
+        /* 装饰性图片容器 */
+        .decoration-images {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        /* 左上角装饰图片 */
+        .decoration-1 {
+            position: absolute;
+            top: 1vh;
+            left: 2vw;
+            width: 20vw;
+            height: auto;
+            z-index: 1;
+        }
+
+        /* 上方中心装饰图片 */
+        .decoration-2 {
+            position: absolute;
+            top: 0vh;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 12vw;
+            height: auto;
+            z-index: 1;
+        }
+
+        /* 右上角装饰图片 */
+        .decoration-3 {
+            position: absolute;
+            top: 0vh;
+            right: 2vw;
+            width: 18vw;
+            height: auto;
+            z-index: 1;
+        }
+
+        /* 右侧手拿VIP卡图片 */
+        .decoration-4 {
+            position: absolute;
+            top: 16vh;
+            right: -2vw;
+            width: 20vw;
+            height: auto;
+            z-index: 3;
+        }
+
+        /* 中下装饰图片 */
+        .decoration-5 {
+            position: absolute;
+            bottom: 1vh;
+            right: 50%;
+            width: 14vw;
+            height: auto;
+            z-index: 1;
+        }
+
+        /* 左下角装饰图片 */
+        .decoration-6 {
+            position: absolute;
+            bottom: 0vh;
+            left: 2vw;
+            width: 16vw;
+            height: auto;
+            z-index: 1;
+        }
+
+        /* VIP卡片图片 - 调整位置 */
+        .vip-card {
+            position: absolute;
+            bottom: -2vh;
+            right: 5vw;
+            width: 50vw;
+            height: auto;
+            z-index: 2;
+        }
+
+        /* 主标题和副标题容器 - 统一调整 */
+        .title-section {
+            position: relative;
+            z-index: 3;
+            margin-top: 6vh;
+            margin-bottom: 3vh;
+            /* 整体向左下移动 */
+            transform: translate(-12vw, 4vh);
+        }
+
+        .title-container {
+            margin-bottom: 0vh; /* 减小间距 */
+        }
+
+        .title-image {
+            width: 65vw; /* 稍微调小 */
+            max-width: 380px;
+            height: auto;
+            display: block;
+            margin: 0 auto;
+        }
+
+        .subtitle-container {
+            margin-bottom: 0; /* 去掉底部间距 */
+        }
+
+        .subtitle-image {
+            width: 65vw; 
+            max-width: 380px;
+            height: auto;
+            display: block;
+            margin: 0 auto;
+        }
+
+        /* 抽奖区域 - 调整结构 */
+        .lottery-container {
+            position: relative;
+            padding: 0 5vw;
+            margin-top: 1vh; /* 减小上边距 */
+        }
+
+        /* 上边条背景 - 重叠在背景上部 */
+        .top-bar-section {
+            position: absolute;
+            top: 0vh;
+            left: 0;
+            right: 0;
+            z-index: 1;
+        }
+
+        /* 抽奖背景区域 - 调整位置和结构 */
+        .lottery-bg-section {
+            position: relative;
+            background-image: url('image/按钮下方背景.png');
+            background-size: cover;
+            background-repeat: no-repeat;
+            background-position: center;
+            padding: 8vh 4vw 4vh; /* 增加顶部padding，为九宫格向下移动留空间 */
+            border-radius: 3vw;
+            margin-top: -1vh;
+            z-index: 2;
+        }
+
+        .top-bar-bg {
+            width: 90%;
+            height: auto;
+            display: block;
+            margin: 0 auto;
+        }
+
+        .chances {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            font-size: 4.5vw;
             color: #333;
-        }
-        .chances span {
-            color: #e5498b;
             font-weight: bold;
+            white-space: nowrap;
         }
+
+        .chances span {
+            color: #E5498B;
+            font-weight: bold;
+            font-size: 5vw;
+        }
+
         .grid-container {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
             grid-template-rows: repeat(3, 1fr);
-            gap: 10px;
-            margin-bottom: 20px;
+            gap: 3vw;
+            margin-bottom: 4vh;
+            margin-top: 2vh; /* 增加顶部边距，让九宫格向下移动 */
+            aspect-ratio: 1;
+            position: relative;
+            z-index: 2;
         }
+
+        /* 修改后的卡片样式 - 使用图片作为按钮 */
         .card {
             position: relative;
-            background-color: #e5498b;
-            border-radius: 8px;
-            height: 120px;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            transition: transform 0.6s;
-            transform-style: preserve-3d;
             cursor: pointer;
+            transition: transform 0.3s ease;
+            border-radius: 3vw;
+            overflow: hidden;
+            box-shadow: 0 1vw 4vw rgba(0,0,0,0.2);
         }
-        .card.flipped {
-            transform: rotateY(180deg);
+
+        .card:hover {
+            transform: scale(1.05);
         }
-        .card-front, .card-back {
-            position: absolute;
+
+        .card:active {
+            transform: scale(0.95);
+        }
+
+        .card img {
             width: 100%;
             height: 100%;
-            -webkit-backface-visibility: hidden;
-            backface-visibility: hidden;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            border-radius: 8px;
+            object-fit: cover;
+            border-radius: 3vw;
+            display: block;
         }
-        .card-back {
-            transform: rotateY(180deg);
+
+        /* 已使用状态的卡片样式 */
+        .card.used {
+            cursor: default;
         }
-        .gift-icon {
-            width: 60px;
-            height: 60px;
-            background-color: rgba(255, 255, 255, 0.8);
-            border-radius: 5px;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            margin-bottom: 10px;
-            font-size: 30px;
+
+        .card.used:hover {
+            transform: none;
         }
-        .gift-icon img {
-            width: 100%;
-            height: 100%;
-            object-fit: contain;
-        }
-        .flip-btn {
-            background-color: #fef268;
-            color: #333;
-            border: none;
-            padding: 6px 16px;
-            border-radius: 20px;
-            font-size: 14px;
-            cursor: pointer;
-        }
-        .prize-display {
-            margin-top: 20px;
+
+        /* 提示文字 - 在背景底部 */
+        .hint-text {
             text-align: center;
+            color: #666;
+            font-size: 3.5vw;
+            position: absolute;
+            z-index: 2;
+            margin-top: 2vh;
+            bottom: 1vh; 
+            left: 50%; 
+            transform: translateX(-50%);
+            width: 100%;
         }
-        .prize-display h3 {
-            margin-bottom: 15px;
-            font-size: 18px;
-        }
-        .prize-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 10px;
-        }
-        .prize-item {
-            border: 1px solid #e5498b;
-            height: 80px;
-            border-radius: 5px;
+
+        /* 底部按钮容器 - 移出背景区域，成为 lottery-container 的直接子元素 */
+        .bottom-buttons {
+            position: absolute;
+            bottom: 8vh; /* 调整底部距离 */
+            right: 0; /* 直接贴右边 */
             display: flex;
-            justify-content: center;
-            align-items: center;
-            color: #e5498b;
-            font-size: 12px;
+            flex-direction: column;
+            gap: 2vh;
+            z-index: 15;
         }
+
+        .bottom-btn {
+            width: 18vw;
+            height: auto;
+            cursor: pointer;
+            transition: transform 0.3s ease;
+        }
+
+        .bottom-btn:hover {
+            transform: scale(1.05);
+        }
+
+        .bottom-btn:active {
+            transform: scale(0.95);
+        }
+
+        /* 底部图片区域 - 减小距离 */
+        .bottom-section {
+            position: relative;
+            padding: 1vh 0;
+            margin-top: 1vh;
+        }
+
+        .bottom-image {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        /* 弹窗样式 - 响应式优化 */
         .modal-overlay {
             position: fixed;
             top: 0;
@@ -169,145 +366,360 @@
             justify-content: center;
             align-items: center;
             z-index: 100;
+            padding: 2vw;
         }
+
         .modal-content {
-            background-color: white;
-            border-radius: 10px;
-            padding: 20px;
-            width: 80%;
-            max-width: 320px;
+            position: relative;
+            width: 100%;
+            max-width: 85vw;
             text-align: center;
-            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
         }
-        .prize-modal .coupon {
-            background-color: #fef268;
-            padding: 20px;
-            margin: 15px 0;
-            border-radius: 5px;
-            position: relative;
+
+        /* 图片弹窗样式 */
+        .image-modal .modal-image {
+            width: 90vw;
+            max-width: 400px;
+            height: auto;
+            border-radius: 2vw;
         }
+
+        /* 新的中奖弹窗样式 - 响应式适配 */
+        .prize-modal .prize-card {
+            position: relative;
+            width: 75vw;
+            max-width: 350px;
+            min-width: 280px;
+            height: 0;
+            padding-bottom: 130%;
+            background-image: url('image/中奖弹窗.png');
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            cursor: pointer;
+            transition: transform 0.3s ease;
+            margin: 0 auto;
+        }
+
+        .prize-modal .prize-card:hover {
+            transform: scale(1.02);
+        }
+
+        .prize-modal .prize-card > div {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        .prize-modal .prize-amount {
+            top: 42%;
+            font-size: 10vw;
+            font-weight: bold;
+            color: #ff4444;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+            line-height: 1;
+        }
+
+        .prize-modal .prize-amount .currency-symbol {
+            font-size: 0.6em;
+            vertical-align: baseline;
+            margin-left: 0.1em;
+        }
+
+        .prize-modal .usage-condition {
+            top: 72%;
+            font-size: 4.2vw;
+            color: #333;
+            font-weight: bold;
+            line-height: 1.2;
+        }
+
         .prize-modal .validity {
-            margin: 10px 0;
+            top: 80%;
+            color: #666;
+            font-size: 3.5vw;
+            line-height: 1.2;
         }
+
         .prize-modal .timer {
-            color: red;
+            color: #E5498B;
+            font-weight: bold;
         }
-        .use-btn {
-            background-color: #4dabf7;
-            color: white;
-            border: none;
-            padding: 10px 30px;
-            border-radius: 5px;
-            font-size: 16px;
-            cursor: pointer;
-            margin-top: 15px;
+
+        /* 响应式设计 */
+        @media (max-width: 320px) {
+            .notice-section {
+                top: 70px;
+                height: 20px;
+            }
+            
+            .danmaku-item {
+                font-size: 10px;
+                line-height: 16px;
+                padding: 2px 6px;
+                border-radius: 10px;
+            }
+
+            .header {
+                margin-top: 100px;
+            }
+
+            .decoration-1 { width: 18vw; }
+            .decoration-2 { width: 10vw; }
+            .decoration-3 { width: 16vw; }
+            .decoration-4 { width: 18vw; top: 14vh; right: -1vw; }
+            .decoration-5 { width: 12vw; bottom: 0vh; right: 48%; }
+            .decoration-6 { width: 14vw; }
+            .vip-card { width: 45vw; right: 3vw; bottom: -1vh; }
+            .title-image { width: 70vw; }
+            .subtitle-image { width: 70vw; }
+            .title-section { transform: translate(-10vw, 3vh); }
+            .bottom-btn { width: 20vw; }
+            .bottom-buttons { bottom: 6vh; }
+            .chances { font-size: 4vw; }
+            .chances span { font-size: 4.5vw; }
+            .hint-text { font-size: 3vw; }
+            .top-bar-section { top: -1.5vh; }
         }
-        .no-prize-modal .message {
-            padding: 20px;
-            font-size: 16px;
+
+        @media (min-width: 375px) {
+            .notice-section {
+                top: 85px;
+                height: 24px;
+            }
+            
+            .danmaku-item {
+                font-size: 11px;
+                line-height: 20px;
+                padding: 2px 7px;
+            }
+
+            .header {
+                margin-top: 115px;
+            }
+
+            .decoration-1 { width: 19vw; }
+            .decoration-2 { width: 11vw; }
+            .decoration-3 { width: 17vw; }
+            .decoration-4 { width: 19vw; top: 15vh; right: -1.5vw; }
+            .decoration-5 { width: 13vw; bottom: 0.5vh; right: 49%; }
+            .decoration-6 { width: 15vw; }
+            .vip-card { width: 48vw; right: 4vw; bottom: -1.5vh; }
+            .title-section { transform: translate(-11vw, 3.5vh); }
+            .bottom-btn { width: 17vw; }
+            .bottom-buttons { bottom: 7vh; }
         }
-        .rules-modal .rules-content {
-            text-align: left;
-            padding: 10px;
+
+        @media (min-width: 414px) {
+            .notice-section {
+                top: 90px;
+                height: 25px;
+            }
+            
+            .danmaku-item {
+                font-size: 12px;
+                line-height: 21px;
+                padding: 2px 8px;
+            }
+
+            .header {
+                margin-top: 120px;
+            }
+
+            .decoration-1 { width: 18vw; }
+            .decoration-2 { width: 10vw; }
+            .decoration-3 { width: 16vw; }
+            .decoration-4 { width: 20vw; top: 16vh; right: -2vw; }
+            .decoration-5 { width: 14vw; bottom: 1vh; right: 50%; }
+            .decoration-6 { width: 14vw; }
+            .vip-card { width: 50vw; right: 5vw; bottom: -2vh; }
+            .title-section { transform: translate(-12vw, 4vh); }
+            .bottom-btn { width: 16vw; }
+            .bottom-buttons { bottom: 8vh; }
         }
-        .rules-modal h3 {
-            margin-bottom: 10px;
+
+        @media (min-width: 768px) {
+            .notice-section {
+                top: 100px;
+                height: 28px;
+            }
+            
+            .danmaku-item {
+                font-size: 14px;
+                line-height: 24px;
+                padding: 2px 10px;
+                border-radius: 14px;
+            }
+
+            .header {
+                margin-top: 140px;
+            }
+
+            .decoration-1 { width: 15vw; max-width: 120px; }
+            .decoration-2 { width: 8vw; max-width: 80px; }
+            .decoration-3 { width: 13vw; max-width: 110px; }
+            .decoration-4 { width: 16vw; max-width: 130px; top: 18vh; right: -1vw; }
+            .decoration-5 { width: 11vw; max-width: 90px; bottom: 1.5vh; right: 48%; }
+            .decoration-6 { width: 12vw; max-width: 100px; }
+            .vip-card { width: 40vw; max-width: 320px; right: 6vw; bottom: -2vh; }
+            .title-image { width: 55vw; }
+            .subtitle-image { width: 55vw; }
+            .title-section { transform: translate(-10vw, 3vh); }
+            .bottom-btn { width: 12vw; max-width: 80px; }
+            .bottom-buttons { bottom: 10vh; }
         }
-        .rules-modal ol {
-            padding-left: 20px;
-        }
-        .rules-modal li {
-            margin-bottom: 8px;
-        }
-        .close-btn {
-            background-color: #f0f0f0;
-            border: none;
-            padding: 8px 20px;
-            border-radius: 5px;
-            margin-top: 10px;
-            cursor: pointer;
-        }
+
+        /* 关闭按钮的响应式调整 */
         .modal-close {
             position: absolute;
-            top: 10px;
-            right: 10px;
-            width: 25px;
-            height: 25px;
+            top: -3vw;
+            right: -1vw;
+            width: 8vw;
+            height: 8vw;
+            min-width: 32px;
+            min-height: 32px;
+            max-width: 44px;
+            max-height: 44px;
             border-radius: 50%;
-            background-color: #f0f0f0;
+            background-color: rgba(255, 255, 255, 0.95);
             display: flex;
             justify-content: center;
             align-items: center;
             cursor: pointer;
-            font-size: 16px;
+            font-size: 4vw;
             line-height: 1;
+            transition: all 0.3s ease;
+            z-index: 101;
+            color: #999;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
         }
-        .hint-text {
-            text-align: center;
-            margin-bottom: 20px;
+
+        .modal-close:hover {
+            background-color: white;
             color: #666;
+            transform: scale(1.1);
         }
+
+        /* 其他弹窗样式 */
+        .no-prize-modal .message {
+            padding: 5vw;
+            font-size: 4vw;
+            color: #666;
+            background-color: white;
+            border-radius: 4vw;
+            max-width: 80vw;
+            margin: 0 auto;
+        }
+
+        .close-btn {
+            background-color: #f0f0f0;
+            border: none;
+            padding: 2.5vw 6vw;
+            border-radius: 5vw;
+            margin-top: 4vw;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            font-size: 3.5vw;
+        }
+
+        .close-btn:hover {
+            background-color: #e0e0e0;
+        }
+
         .coupon-image {
             width: 100%;
-            max-width: 200px;
+            max-width: 50vw;
             height: auto;
             display: block;
             margin: 0 auto;
         }
+
+        .prize-result {
+            font-size: 3.5vw;
+            font-weight: bold;
+            color: #333;
+        }
     </style>
 </head>
+
 <body>
     <div class="container">
-        <!-- 背景图区域 -->
+        <!-- 弹幕公告区域 - 新结构 -->
+        <div class="notice-section">
+            <div class="danmaku-container" id="danmakuContainer">
+                <!-- 弹幕内容将由JavaScript动态生成 -->
+            </div>
+        </div>
+        
+        <!-- 头部区域 - 修改为图片布局 -->
         <div class="header">
-            抽奖活动
+            <!-- 装饰性图片 -->
+            <div class="decoration-images">
+                <img src="image/1.png" alt="装饰1" class="decoration-1">
+                <img src="image/2.png" alt="装饰2" class="decoration-2">
+                <img src="image/3.png" alt="装饰3" class="decoration-3">
+                <img src="image/4.png" alt="装饰4" class="decoration-4">
+                <img src="image/5.png" alt="装饰5" class="decoration-5">
+                <img src="image/6.png" alt="装饰6" class="decoration-6">
+                <img src="image/vip卡片.png" alt="VIP卡片" class="vip-card">
+            </div>
+            
+            <!-- 主标题和副标题统一区域 -->
+            <div class="title-section">
+                <div class="title-container">
+                    <img src="image/恋爱神器 + 告白豪礼.png" alt="恋爱神器 + 告白豪礼" class="title-image">
+                </div>
+                <div class="subtitle-container">
+                    <img src="image/和TA浪漫过七夕.png" alt="和TA浪漫过七夕" class="subtitle-image">
+                </div>
+            </div>
         </div>
-        
-        <!-- 中奖公告滚动显示 -->
-        <div class="notice-bar">
-            <div class="notice-content" id="noticeContent">用户154****654在6分钟前抽中100元优惠券  用户138****321在10分钟前抽中50元优惠券</div>
-        </div>
-        
-        <!-- 活动规则按钮 -->
-        <div class="rules-btn" id="rulesBtn">活动规则</div>
         
         <!-- 抽奖区域 -->
         <div class="lottery-container">
-            <!-- 剩余抽奖次数 -->
-            <div class="chances">剩余 <span id="chanceCount">3</span> 次翻牌机会</div>
-            
-            <!-- 九宫格翻牌 -->
-            <div class="grid-container" id="cardGrid">
-                <!-- 卡片将由JavaScript动态生成 -->
+            <!-- 上边条背景 - 和抽奖背景同级 -->
+            <div class="top-bar-section">
+                <img src="image/按钮下方背景上边条.png" alt="上边条背景" class="top-bar-bg">
+                <div class="chances">剩余 <span id="chanceCount">3</span> 次翻牌机会</div>
             </div>
             
-            <div class="hint-text">点击任一卡片，大奖即开即中</div>
-            
-            <!-- 告白好礼展示 -->
-            <div class="prize-display">
-                <h3>告白好礼展示</h3>
-                <div class="prize-grid">
-                    <div class="prize-item">100元优惠券</div>
-                    <div class="prize-item">50元优惠券</div>
-                    <div class="prize-item">20元优惠券</div>
-                    <div class="prize-item"></div>
+            <!-- 抽奖背景区域 -->
+            <div class="lottery-bg-section">
+                <!-- 九宫格翻牌 -->
+                <div class="grid-container" id="cardGrid">
+                    <!-- 卡片将由JavaScript动态生成 -->
                 </div>
+                
+                <!-- 提示文字 -->
+                <div class="hint-text">点击任意卡片，大奖即开即中</div>
+            </div>
+            
+            <!-- 底部按钮 - 移出背景区域，成为 lottery-container 的直接子元素 -->
+            <div class="bottom-buttons">
+                <img src="image/会员权益.png" alt="会员权益" class="bottom-btn" id="memberBtn">
+                <img src="image/规则.png" alt="规则" class="bottom-btn" id="rulesBtn">
             </div>
         </div>
         
-        <!-- 中奖弹窗 -->
+        <!-- 底部图片区域 - 减小距离 -->
+        <div class="bottom-section">
+            <img src="image/底部图片.png" alt="底部背景" class="bottom-image">
+        </div>
+        
+        <!-- 弹窗部分 -->
         <div class="modal-overlay prize-modal" id="prizeModal">
             <div class="modal-content">
                 <div class="modal-close" onclick="closeModal('prizeModal')">×</div>
-                <div class="coupon" id="prizeContent">
-                    <div class="coupon-value" id="prizeValue">100元优惠券</div>
+                <div id="prizeContent">
+                    <!-- 内容将由JavaScript动态生成 -->
                 </div>
-                <div class="validity">有效期还剩：<span class="timer" id="couponTimer">71:59:59</span></div>
-                <button class="use-btn" id="useBtn">立即使用</button>
             </div>
         </div>
         
-        <!-- 未中奖弹窗 -->
         <div class="modal-overlay no-prize-modal" id="noPrizeModal">
             <div class="modal-content">
                 <div class="modal-close" onclick="closeModal('noPrizeModal')">×</div>
@@ -316,864 +728,940 @@
             </div>
         </div>
         
-        <!-- 活动规则弹窗 -->
-        <div class="modal-overlay rules-modal" id="rulesModal">
+        <!-- 规则弹窗 -->
+        <div class="modal-overlay image-modal" id="rulesModal">
             <div class="modal-content">
                 <div class="modal-close" onclick="closeModal('rulesModal')">×</div>
-                <h3>活动规则</h3>
-                <div class="rules-content">
-                    <ol>
-                        <li>每位用户有3次抽奖机会。</li>
-                        <li>中奖后需在72小时内使用，否则优惠券将失效。</li>
-                        <li>优惠券仅限在本店铺使用，不可与其他优惠同时使用。</li>
-                        <li>本活动最终解释权归商家所有。</li>
-                    </ol>
-                </div>
-                <button class="close-btn" onclick="closeModal('rulesModal')">我知道了</button>
+                <img src="image/规则弹窗.png" alt="活动规则" class="modal-image">
+            </div>
+        </div>
+        
+        <!-- 会员权益弹窗 -->
+        <div class="modal-overlay image-modal" id="memberModal">
+            <div class="modal-content">
+                <div class="modal-close" onclick="closeModal('memberModal')">×</div>
+                <img src="image/会员权益弹窗.png" alt="会员权益" class="modal-image">
             </div>
         </div>
     </div>
-    
+
     <script>
-    // 小程序配置
-    const MINI_PROGRAM_CONFIG = {
-        appId: 'wxc96bfc8c5750837a', // 小程序AppID
-        originalId: 'gh_71dbba75c242', // 小程序原始ID
-        basePath: 'pages/index/home' // 跳转的页面路径
-    };
-
-    // SessionKey处理函数
-    function getUrlParameter(name) {
-        const urlParams = new URLSearchParams(window.location.search);
-        return urlParams.get(name);
-    }
-
-    function storeSessionKey() {
-        const sessionkey = getUrlParameter('sessionkey');
-        
-        if (sessionkey) {
-            localStorage.setItem('sessionkey', sessionkey);
-            sessionStorage.setItem('sessionkey', sessionkey);
-            console.log('SessionKey已存储:', sessionkey);
-            return sessionkey;
-        } else {
-            console.log('URL中未找到sessionkey参数');
-            return null;
-        }
-    }
-
-    function getStoredSessionKey() {
-        let sessionkey = localStorage.getItem('sessionkey');
-        if (!sessionkey) {
-            sessionkey = sessionStorage.getItem('sessionkey');
-        }
-        return sessionkey;
-    }
-
-    // ==================== 修改：生成小程序跳转URL（简化参数） ====================
-    function generateMiniProgramUrl(sessionkey, prizes) {
-        const params = new URLSearchParams();
-        
-        // 添加sessionkey参数
-        if (sessionkey) {
-            params.append('sessionkey', sessionkey);
-        }
-        
-        // ==================== 修改：简化奖券参数为三个布尔值字段 ====================
-        // 根据奖券类型设置对应的布尔值参数
-        let hasCoupon100 = 0; // 是否有100元优惠券
-        let hasCoupon50 = 0;  // 是否有50元优惠券  
-        let hasCoupon20 = 0;  // 是否有20元优惠券
-        
-        if (prizes && prizes.length > 0) {
-            prizes.forEach(prize => {
-                if (prize.name === '100元优惠券' && !prize.used && prize.expireTime > Date.now()) {
-                    hasCoupon100 = 1;
-                } else if (prize.name === '50元优惠券' && !prize.used && prize.expireTime > Date.now()) {
-                    hasCoupon50 = 1;
-                } else if (prize.name === '20元优惠券' && !prize.used && prize.expireTime > Date.now()) {
-                    hasCoupon20 = 1;
-                }
-            });
-        }
-        
-        // 添加奖券参数（使用英文字段名，只传递0或1）
-        params.append('coupon100', hasCoupon100);
-        params.append('coupon50', hasCoupon50);
-        params.append('coupon20', hasCoupon20);
-        
-        // 构建完整的小程序跳转路径
-        const fullPath = `${MINI_PROGRAM_CONFIG.basePath}?${params.toString()}`;
-        
-        console.log('生成的小程序跳转路径:', fullPath);
-        console.log('奖券参数详情:', { 
-            coupon100: hasCoupon100, 
-            coupon50: hasCoupon50, 
-            coupon20: hasCoupon20 
-        });
-        
-        return fullPath;
-    }
-
-    // 跳转到微信小程序
-    function redirectToMiniProgram(prizeId = null) {
-        try {
-            const sessionkey = getStoredSessionKey();
-            const lotteryData = getLotteryData();
-            
-            // 获取用户的所有有效奖券
-            let userPrizes = lotteryData.prizes.filter(prize => 
-                !prize.used && prize.expireTime > Date.now()
-            );
-            
-            // 如果指定了特定奖券ID，则优先处理该奖券
-            if (prizeId) {
-                const specificPrize = lotteryData.prizes.find(p => p.id === prizeId);
-                if (specificPrize && !specificPrize.used && specificPrize.expireTime > Date.now()) {
-                    // 将指定奖券放在第一位
-                    userPrizes = [specificPrize, ...userPrizes.filter(p => p.id !== prizeId)];
-                }
+        // 弹幕控制系统
+        class DanmakuSystem {
+            constructor() {
+                this.container = document.getElementById('danmakuContainer');
+                this.messages = [
+                    '用户986****822在1分钟前抽中20元优惠券',
+                    '用户154****654在6分钟前抽中100元优惠券', 
+                    '用户213****891在3分钟前抽中50元优惠券',
+                    '用户756****432在8分钟前抽中VIP会员卡'
+                ];
+                this.currentIndex = 0;
+                this.isRunning = false;
+                this.currentDanmaku = null;
+                this.animationId = null;
+                
+                // 初始化时清理所有旧弹幕
+                this.clearAllDanmaku();
             }
-            
-            // 生成小程序跳转URL
-            const miniProgramPath = generateMiniProgramUrl(sessionkey, userPrizes);
-            
-            // 检测当前环境并跳转
-            if (typeof wx !== 'undefined' && wx.miniProgram) {
-                // 在微信环境中，使用微信JSSDK跳转
-                wx.miniProgram.navigateTo({
-                    url: miniProgramPath
-                });
-                console.log('通过微信JSSDK跳转到小程序');
-            } else if (window.navigator.userAgent.indexOf('MicroMessenger') > -1) {
-                // 在微信浏览器中，但没有JSSDK，尝试其他跳转方式
-                const jumpUrl = `weixin://dl/business/?t=${MINI_PROGRAM_CONFIG.originalId}`;
-                window.location.href = jumpUrl;
-                console.log('通过微信浏览器跳转到小程序');
-            } else {
-                // 非微信环境，显示提示信息
-                const alertMessage = `请在微信中打开此页面以跳转到小程序\n\n小程序信息:\nAppID: ${MINI_PROGRAM_CONFIG.appId}\n页面: ${miniProgramPath}\n\nSessionKey: ${sessionkey || '未设置'}`;
-                alert(alertMessage);
-                
-                // 同时在控制台输出详细信息供调试
-                console.log('跳转参数详情:', {
-                    appId: MINI_PROGRAM_CONFIG.appId,
-                    path: miniProgramPath,
-                    sessionkey: sessionkey,
-                    prizes: userPrizes
-                });
-            }
-            
-        } catch (error) {
-            console.error('跳转到小程序时出错:', error);
-            alert('跳转失败，请重试');
-        }
-    }
 
-    // UI资源配置 - 方便未来替换
-    const UI_RESOURCES = {
-        // 背景图
-        headerBackground: null, // 可替换为 "https://example.com/your-background.jpg"
-        
-        // 卡片资源
-        cardBackground: "#e5498b",  // 卡片背景色
-        cardFrontIcon: "🎁",       // 卡片正面图标，可替换为图片URL
-        
-        // 按钮资源
-        flipButtonBackground: "#fef268",
-        flipButtonText: "翻我！",
-        useButtonBackground: "#4dabf7",
-        useButtonText: "立即使用",
-        
-        // 优惠券资源
-        couponBackgrounds: {
-            '100元优惠券': "#fef268",
-            '50元优惠券': "#fef268",
-            '20元优惠券': "#fef268",
-            '未中奖': "#f0f0f0"
-        },
-        
-        // 优惠券图片 - 可替换为实际图片
-        couponImages: {
-            '100元优惠券': null, // 可替换为 "https://example.com/coupon-100.jpg"
-            '50元优惠券': null,
-            '20元优惠券': null,
-        }
-    };
-    
-    // 系统配置
-    const SYSTEM_CONFIG = {
-        // 优惠券有效期 (毫秒)
-        couponValidityPeriod: 72 * 60 * 60 * 1000, // 72小时 = 3天
-    };
-    
-    // 核心抽奖方案配置
-    const DRAW_PATTERNS = [
-        {
-            pattern: ['100元优惠券', '未中奖', '20元优惠券'],
-            probability: 0.15, // 15%
-            description: "平衡易得性"
-        },
-        {
-            pattern: ['100元优惠券', '20元优惠券', '未中奖'],
-            probability: 0.5, // 50%
-            description: "主导首次成交"
-        },
-        {
-            pattern: ['100元优惠券', '50元优惠券', '未中奖'],
-            probability: 0.3, // 30%
-            description: "拉动中等客单价"
-        },
-        {
-            pattern: ['100元优惠券', '未中奖', '50元优惠券'],
-            probability: 0.05, // 5%
-            description: "保留阶梯感"
-        }
-    ];
-
-    // 优惠券配置
-    const COUPONS = {
-        '100元优惠券': {
-            name: '100元优惠券',
-            value: 100,
-            color: '#e5498b'
-        },
-        '50元优惠券': {
-            name: '50元优惠券',
-            value: 50,
-            color: '#4dabf7'
-        },
-        '20元优惠券': {
-            name: '20元优惠券',
-            value: 20,
-            color: '#ffa500'
-        },
-        '未中奖': {
-            name: '未中奖',
-            value: 0,
-            color: '#999'
-        }
-    };
-
-    // 初始化本地存储
-    function initLocalStorage() {
-        // 检查是否已有抽奖数据
-        if (!localStorage.getItem('lotteryData')) {
-            // 获取sessionkey
-            const sessionkey = getStoredSessionKey();
-            
-            // 为用户选择一个抽奖模式
-            const selectedPatternIndex = selectRandomPattern();
-            
-            // 创建初始抽奖数据
-            const lotteryData = {
-                userId: 'user_' + Date.now() + Math.random().toString(36).substr(2, 5),
-                sessionkey: sessionkey, // 添加sessionkey字段
-                drawCount: 0,  // 已抽奖次数
-                chances: 3,    // 总抽奖机会
-                drawPattern: DRAW_PATTERNS[selectedPatternIndex].pattern,
-                patternDescription: DRAW_PATTERNS[selectedPatternIndex].description,
-                cards: Array(9).fill(false), // 卡片翻转状态
-                cardResults: Array(9).fill(null), // 卡片对应结果
-                drawnCards: [], // 已抽取的卡片索引
-                prizes: [], // 已中奖信息
-                lastUpdated: Date.now()
-            };
-            
-            // 保存到localStorage
-            localStorage.setItem('lotteryData', JSON.stringify(lotteryData));
-        }
-        
-        // 初始化通知数据
-        if (!localStorage.getItem('noticeData')) {
-            const notices = [
-                "用户154****654在6分钟前抽中100元优惠券",
-                "用户138****321在10分钟前抽中50元优惠券",
-                "用户167****982在15分钟前抽中20元优惠券",
-                "用户135****876在18分钟前抽中50元优惠券"
-            ];
-            localStorage.setItem('noticeData', JSON.stringify(notices));
-        }
-    }
-
-    // 随机选择一个抽奖模式（按照概率权重）
-    function selectRandomPattern() {
-        const random = Math.random();
-        let cumulativeProbability = 0;
-        
-        for (let i = 0; i < DRAW_PATTERNS.length; i++) {
-            cumulativeProbability += DRAW_PATTERNS[i].probability;
-            if (random < cumulativeProbability) {
-                return i;
-            }
-        }
-        
-        return 0; // 默认返回第一个模式
-    }
-
-    // 获取抽奖数据
-    function getLotteryData() {
-        try {
-            return JSON.parse(localStorage.getItem('lotteryData')) || initDefaultLotteryData();
-        } catch (e) {
-            console.error('获取抽奖数据出错:', e);
-            return initDefaultLotteryData();
-        }
-    }
-
-    // 创建默认抽奖数据
-    function initDefaultLotteryData() {
-        const selectedPatternIndex = selectRandomPattern();
-        const sessionkey = getStoredSessionKey();
-        
-        const lotteryData = {
-            userId: 'user_' + Date.now() + Math.random().toString(36).substr(2, 5),
-            sessionkey: sessionkey,
-            drawCount: 0,
-            chances: 3,
-            drawPattern: DRAW_PATTERNS[selectedPatternIndex].pattern,
-            patternDescription: DRAW_PATTERNS[selectedPatternIndex].description,
-            cards: Array(9).fill(false),
-            cardResults: Array(9).fill(null),
-            drawnCards: [],
-            prizes: [],
-            lastUpdated: Date.now()
-        };
-        localStorage.setItem('lotteryData', JSON.stringify(lotteryData));
-        return lotteryData;
-    }
-
-    // 保存抽奖数据
-    function saveLotteryData(data) {
-        localStorage.setItem('lotteryData', JSON.stringify(data));
-    }
-
-    // 获取当前抽奖结果
-    function getCurrentDrawResult() {
-        const lotteryData = getLotteryData();
-        const currentDraw = lotteryData.drawCount; // 当前是第几次抽奖（0-based）
-        
-        if (currentDraw >= lotteryData.chances) {
-            return null; // 抽奖次数已用完
-        }
-        
-        // 返回当前应该抽中的奖品
-        return lotteryData.drawPattern[currentDraw];
-    }
-
-    // 处理抽奖
-    function handleDraw(cardIndex) {
-        const lotteryData = getLotteryData();
-        
-        // 检查是否还有抽奖机会
-        if (lotteryData.drawCount >= lotteryData.chances) {
-            alert('抽奖次数已用完！');
-            return null;
-        }
-        
-        // 检查卡片是否已翻开
-        if (lotteryData.cards[cardIndex]) {
-            alert('这张卡片已经翻开过了！');
-            return null;
-        }
-        
-        // 获取当前应抽中的奖品
-        const result = getCurrentDrawResult();
-        
-        // 标记卡片已翻开
-        lotteryData.cards[cardIndex] = true;
-        lotteryData.drawnCards.push(cardIndex);
-        lotteryData.cardResults[cardIndex] = result;
-        
-        // 增加抽奖次数
-        lotteryData.drawCount++;
-        
-        // 如果中奖，记录中奖信息
-        if (result !== '未中奖') {
-            const prize = {
-                id: `prize_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
-                cardIndex: cardIndex,
-                name: result,
-                value: COUPONS[result].value,
-                timestamp: Date.now(),
-                expireTime: Date.now() + SYSTEM_CONFIG.couponValidityPeriod, // 72小时有效期
-                used: false
-            };
-            
-            lotteryData.prizes.push(prize);
-            
-            // 添加中奖通知
-            addDrawNotice(result);
-        }
-        
-        // 更新最后操作时间
-        lotteryData.lastUpdated = Date.now();
-        
-        // 保存更新后的数据
-        saveLotteryData(lotteryData);
-        
-        // 返回抽奖结果
-        return {
-            result: result,
-            isWin: result !== '未中奖',
-            remainingChances: lotteryData.chances - lotteryData.drawCount,
-            prize: result !== '未中奖' ? lotteryData.prizes[lotteryData.prizes.length - 1] : null
-        };
-    }
-
-    // 添加抽奖通知
-    function addDrawNotice(prizeName) {
-        try {
-            const notices = JSON.parse(localStorage.getItem('noticeData')) || [];
-            
-            // 生成随机用户手机号
-            const userPhone = generateRandomPhone();
-            const timeMinutes = Math.floor(Math.random() * 5) + 1;
-            
-            // 添加新通知
-            notices.unshift(`用户${userPhone}在${timeMinutes}分钟前抽中${prizeName}`);
-            
-            // 最多保留10条通知
-            while (notices.length > 10) {
-                notices.pop();
-            }
-            
-            // 保存通知数据
-            localStorage.setItem('noticeData', JSON.stringify(notices));
-            
-            // 更新显示
-            updateNoticeDisplay();
-        } catch (e) {
-            console.error('添加通知出错:', e);
-        }
-    }
-
-    // 生成随机手机号(中间加星号)
-    function generateRandomPhone() {
-        const prefix = Math.floor(Math.random() * 900) + 100;
-        const suffix = Math.floor(Math.random() * 900) + 100;
-        return `${prefix}****${suffix}`;
-    }
-
-    // 更新通知显示
-    function updateNoticeDisplay() {
-        try {
-            const notices = JSON.parse(localStorage.getItem('noticeData')) || [];
-            document.getElementById('noticeContent').textContent = notices.join('  ');
-            startNoticeAnimation();
-        } catch (e) {
-            console.error('更新通知显示出错:', e);
-        }
-    }
-
-    // 创建九宫格卡片
-    function createCards() {
-        try {
-            const gridContainer = document.getElementById('cardGrid');
-            gridContainer.innerHTML = ''; // 清空容器
-            
-            const lotteryData = getLotteryData();
-            
-            for (let i = 0; i < 9; i++) {
-                const card = document.createElement('div');
-                card.className = 'card' + (lotteryData.cards[i] ? ' flipped' : '');
-                card.dataset.index = i;
-                card.style.backgroundColor = UI_RESOURCES.cardBackground;
-                
-                // 卡片正面
-                const cardFront = document.createElement('div');
-                cardFront.className = 'card-front';
-                
-                const giftIcon = document.createElement('div');
-                giftIcon.className = 'gift-icon';
-                
-                // 检查是否使用图片或emoji
-                if (UI_RESOURCES.cardFrontIcon && UI_RESOURCES.cardFrontIcon.startsWith('http')) {
-                    const iconImg = document.createElement('img');
-                    iconImg.src = UI_RESOURCES.cardFrontIcon;
-                    iconImg.alt = '礼物';
-                    giftIcon.appendChild(iconImg);
-                } else {
-                    giftIcon.textContent = UI_RESOURCES.cardFrontIcon || '🎁';
-                }
-                
-                const flipBtn = document.createElement('button');
-                flipBtn.className = 'flip-btn';
-                flipBtn.textContent = UI_RESOURCES.flipButtonText;
-                flipBtn.style.backgroundColor = UI_RESOURCES.flipButtonBackground;
-                
-                cardFront.appendChild(giftIcon);
-                cardFront.appendChild(flipBtn);
-                
-                // 卡片背面
-                const cardBack = document.createElement('div');
-                cardBack.className = 'card-back';
-                
-                // 如果已经翻过，显示对应内容
-                if (lotteryData.cards[i]) {
-                    const result = lotteryData.cardResults[i];
+            // 清理所有弹幕元素
+            clearAllDanmaku() {
+                if (this.container) {
+                    // 移除容器内所有弹幕元素
+                    const allDanmaku = this.container.querySelectorAll('.danmaku-item');
+                    allDanmaku.forEach(item => item.remove());
                     
-                    if (result && result !== '未中奖') {
-                        // 中奖卡片
-                        const couponInfo = COUPONS[result];
-                        const prize = lotteryData.prizes.find(p => p.cardIndex === i);
-                        const isExpired = !prize || prize.used || prize.expireTime <= Date.now();
-                        
-                        const couponBg = UI_RESOURCES.couponBackgrounds[result] || '#fef268';
-                        
-                        let couponContent = '';
-                        
-                        if (UI_RESOURCES.couponImages && UI_RESOURCES.couponImages[result]) {
-                            // 使用优惠券图片
-                            couponContent = `
-                                <img src="${UI_RESOURCES.couponImages[result]}" alt="${result}" class="coupon-image">
-                                <div style="margin-top:5px;">${result}</div>
-                            `;
-                        } else {
-                            // 使用文字版优惠券
-                            couponContent = `
-                                <div style="color: ${couponInfo.color}; font-weight: bold;">¥</div>
-                                <div>${result}</div>
-                            `;
+                    // 清空容器
+                    this.container.innerHTML = '';
+                }
+            }
+
+            // 更新弹幕消息列表
+            updateMessages(newMessages) {
+                if (newMessages && newMessages.length > 0) {
+                    this.messages = newMessages.slice(0, 4); // 最多4条
+                    this.currentIndex = 0;
+                }
+            }
+
+            createDanmaku() {
+                // 如果已经有弹幕在运行，先清理
+                if (this.currentDanmaku) {
+                    this.currentDanmaku.remove();
+                }
+
+                const danmaku = document.createElement('div');
+                danmaku.className = 'danmaku-item';
+                danmaku.textContent = this.messages[this.currentIndex];
+                
+                // 设置初始位置（从屏幕右边外开始）
+                danmaku.style.left = '100vw';
+                danmaku.style.transform = 'translateX(0)';
+                
+                this.container.appendChild(danmaku);
+                this.currentDanmaku = danmaku;
+
+                // 开始动画
+                this.startAnimation(danmaku);
+                
+                // 准备下一条弹幕
+                this.currentIndex = (this.currentIndex + 1) % this.messages.length;
+            }
+
+            startAnimation(danmaku) {
+                const containerWidth = this.container.offsetWidth;
+                const danmakuWidth = danmaku.offsetWidth;
+                let position = containerWidth; // 从右边开始
+                const speed = 1.5; // 移动速度(px/frame)
+
+                const animate = () => {
+                    position -= speed;
+                    danmaku.style.left = position + 'px';
+                    
+                    // 检查是否完全移出左边
+                    if (position <= -danmakuWidth) {
+                        // 清理当前弹幕
+                        danmaku.remove();
+                        if (this.currentDanmaku === danmaku) {
+                            this.currentDanmaku = null;
                         }
                         
-                        cardBack.innerHTML = `
-                            <div style="background-color: ${couponBg}; padding: 5px; border-radius: 5px; width: 80%;">
-                                ${couponContent}
-                                ${!isExpired ? 
-                                  `<button class="use-btn card-use-btn" style="padding: 3px 8px; font-size: 12px; margin-top: 5px; background-color: ${UI_RESOURCES.useButtonBackground}" data-prize-id="${prize.id}">${UI_RESOURCES.useButtonText}</button>` : 
-                                  '<div style="color:#999;font-size:12px;margin-top:5px;">已使用</div>'}
-                            </div>
-                        `;
-                    } else {
-                        // 未中奖卡片
-                        cardBack.innerHTML = `
-                            <div style="color: #999; padding: 10px;">
-                                活动太火爆啦<br>好运排队中...
-                            </div>
-                        `;
+                        // 等待2秒后创建下一条弹幕
+                        setTimeout(() => {
+                            if (this.isRunning) {
+                                this.createDanmaku();
+                            }
+                        }, 1000);
+                        return;
                     }
-                }
-                
-                card.appendChild(cardFront);
-                card.appendChild(cardBack);
-                
-                // 绑定点击事件
-                if (!lotteryData.cards[i]) {
-                    card.addEventListener('click', handleCardClick);
-                } else {
-                    // 如果卡片已翻开，并且有中奖记录，绑定立即使用按钮事件
-                    const useButton = cardBack.querySelector('button.card-use-btn');
-                    if (useButton) {
-                        useButton.addEventListener('click', function(e) {
-                            e.stopPropagation(); // 防止冒泡触发卡片点击
-                            const prizeId = this.getAttribute('data-prize-id');
-                            // 直接跳转到小程序，传递特定奖券ID
-                            redirectToMiniProgram(prizeId);
-                        });
+                    
+                    // 继续动画
+                    if (this.isRunning) {
+                        this.animationId = requestAnimationFrame(animate);
                     }
+                };
+
+                this.animationId = requestAnimationFrame(animate);
+            }
+
+            start() {
+                if (this.isRunning) return;
+                
+                // 启动前再次清理，确保干净
+                this.clearAllDanmaku();
+                
+                this.isRunning = true;
+                // 立即开始第一条弹幕
+                this.createDanmaku();
+            }
+
+            stop() {
+                this.isRunning = false;
+                if (this.animationId) {
+                    cancelAnimationFrame(this.animationId);
+                    this.animationId = null;
+                }
+                if (this.currentDanmaku) {
+                    this.currentDanmaku.remove();
+                    this.currentDanmaku = null;
                 }
                 
-                gridContainer.appendChild(card);
+                // 停止时清理所有弹幕
+                this.clearAllDanmaku();
             }
-            
-            // 更新剩余抽奖次数显示
-            document.getElementById('chanceCount').textContent = 
-                Math.max(0, lotteryData.chances - lotteryData.drawCount);
-        } catch (e) {
-            console.error('创建卡片出错:', e);
-            // 尝试修复
-            localStorage.removeItem('lotteryData');
-            initLocalStorage();
-            setTimeout(createCards, 100);
         }
-    }
 
-    // 处理卡片点击事件
-    function handleCardClick(event) {
-        const card = event.currentTarget;
-        const cardIndex = parseInt(card.dataset.index);
-        
-        // 处理抽奖逻辑
-        const drawResult = handleDraw(cardIndex);
-        
-        if (!drawResult) return; // 抽奖失败
-        
-        // 翻转卡片
-        card.classList.add('flipped');
-        
-        // 移除点击事件
-        card.removeEventListener('click', handleCardClick);
-        
-        // 更新剩余次数显示
-        document.getElementById('chanceCount').textContent = drawResult.remainingChances;
-        
-        // 更新卡片背面内容
-        setTimeout(() => {
-            const cardBack = card.querySelector('.card-back');
-            
-            if (drawResult.isWin) {
-                // 中奖
-                const couponInfo = COUPONS[drawResult.result];
-                const couponBg = UI_RESOURCES.couponBackgrounds[drawResult.result] || '#fef268';
-                
-                let couponContent = '';
-                
-                if (UI_RESOURCES.couponImages && UI_RESOURCES.couponImages[drawResult.result]) {
-                    // 使用优惠券图片
-                    couponContent = `
-                        <img src="${UI_RESOURCES.couponImages[drawResult.result]}" alt="${drawResult.result}" class="coupon-image">
-                        <div style="margin-top:5px;">${drawResult.result}</div>
-                    `;
+        // 初始化弹幕系统
+        let danmakuSystem;
+
+        // 页面加载完成后启动弹幕
+        document.addEventListener('DOMContentLoaded', function() {
+            // 延迟100ms启动，确保DOM完全加载
+            setTimeout(() => {
+                danmakuSystem = new DanmakuSystem();
+                danmakuSystem.start();
+            }, 100);
+        });
+
+        // 页面可见性改变时控制弹幕
+        document.addEventListener('visibilitychange', function() {
+            if (danmakuSystem) {
+                if (document.hidden) {
+                    danmakuSystem.stop();
                 } else {
-                    // 使用文字版优惠券
-                    couponContent = `
-                        <div style="color: ${couponInfo.color}; font-weight: bold;">¥</div>
-                        <div>${drawResult.result}</div>
-                    `;
+                    danmakuSystem.start();
                 }
-                
-                cardBack.innerHTML = `
-                    <div style="background-color: ${couponBg}; padding: 5px; border-radius: 5px; width: 80%;">
-                        ${couponContent}
-                        <button class="use-btn card-use-btn" style="padding: 3px 8px; font-size: 12px; margin-top: 5px; background-color: ${UI_RESOURCES.useButtonBackground}" data-prize-id="${drawResult.prize.id}">${UI_RESOURCES.useButtonText}</button>
-                    </div>
-                `;
-                
-                // 绑定使用按钮事件，直接跳转小程序
-                cardBack.querySelector('.card-use-btn').addEventListener('click', function(e) {
-                    e.stopPropagation(); // 防止冒泡触发卡片点击
-                    const prizeId = this.getAttribute('data-prize-id');
-                    redirectToMiniProgram(prizeId);
-                });
-                
-                // 显示中奖弹窗
-                setTimeout(() => {
-                    showPrizeModal(drawResult.prize);
-                }, 800);
-            } else {
-                // 未中奖
-                cardBack.innerHTML = `
-                    <div style="color: #999; padding: 10px;">
-                        活动太火爆啦<br>好运排队中...
-                    </div>
-                `;
-                
-                // 显示未中奖弹窗
-                setTimeout(() => {
-                    document.getElementById('noPrizeModal').style.display = 'flex';
-                }, 800);
-            }
-        }, 600);
-    }
-
-    // 显示中奖弹窗
-    function showPrizeModal(prize) {
-        const modal = document.getElementById('prizeModal');
-        const prizeContent = document.getElementById('prizeContent');
-        const prizeValue = document.getElementById('prizeValue');
-        
-        // 设置奖品内容
-        if (UI_RESOURCES.couponImages && UI_RESOURCES.couponImages[prize.name]) {
-            // 使用图片版优惠券
-            prizeContent.innerHTML = `
-                <img src="${UI_RESOURCES.couponImages[prize.name]}" alt="${prize.name}" class="coupon-image">
-                <div id="prizeValue" style="margin-top:10px;">${prize.name}</div>
-            `;
-        } else {
-            // 使用文字版优惠券
-            prizeValue.textContent = prize.name;
-            
-            // 设置奖品颜色
-            const couponInfo = COUPONS[prize.name];
-            if (couponInfo) {
-                prizeValue.style.color = couponInfo.color;
-            }
-        }
-        
-        // 设置背景色
-        prizeContent.style.backgroundColor = UI_RESOURCES.couponBackgrounds[prize.name] || '#fef268';
-        
-        // 显示弹窗
-        modal.style.display = 'flex';
-        
-        // 启动倒计时
-        startCountdown(prize.expireTime);
-        
-        // 存储当前操作的奖品ID
-        modal.dataset.prizeId = prize.id;
-    }
-
-    // 启动优惠券倒计时
-    function startCountdown(expireTime) {
-        let timeLeft = Math.max(0, Math.floor((expireTime - Date.now()) / 1000));
-        const timerElement = document.getElementById('couponTimer');
-        
-        // 清除之前的倒计时
-        if (window.countdownInterval) {
-            clearInterval(window.countdownInterval);
-        }
-        
-        const updateTimer = () => {
-            if (timeLeft <= 0) {
-                clearInterval(window.countdownInterval);
-                closeModal('prizeModal');
-                
-                // 检查奖品是否过期并更新UI
-                checkPrizeExpiration();
-                return;
-            }
-            
-            const hours = Math.floor(timeLeft / 3600);
-            const minutes = Math.floor((timeLeft % 3600) / 60);
-            const seconds = timeLeft % 60;
-            
-            timerElement.textContent = 
-                `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
-            
-            timeLeft--;
-        };
-        
-        // 立即更新一次
-        updateTimer();
-        
-        // 设置倒计时
-        window.countdownInterval = setInterval(updateTimer, 1000);
-    }
-
-    // 检查奖品过期状态
-    function checkPrizeExpiration() {
-        const lotteryData = getLotteryData();
-        const now = Date.now();
-        let hasExpired = false;
-        
-        // 检查是否有过期奖品
-        lotteryData.prizes.forEach(prize => {
-            if (!prize.used && prize.expireTime <= now) {
-                prize.expired = true;
-                hasExpired = true;
             }
         });
-        
-        // 如果有过期奖品，更新存储并重新创建卡片
-        if (hasExpired) {
-            saveLotteryData(lotteryData);
-            createCards();
-        }
-    }
 
-    // 关闭弹窗
-    function closeModal(modalId) {
-        document.getElementById(modalId).style.display = 'none';
-        
-        if (modalId === 'prizeModal' && window.countdownInterval) {
-            clearInterval(window.countdownInterval);
-        }
-    }
-
-    // 公告滚动
-    function startNoticeAnimation() {
-        const noticeContent = document.querySelector('.notice-content');
-        if (!noticeContent) return;
-        
-        const noticeWidth = noticeContent.offsetWidth;
-        const containerWidth = document.querySelector('.notice-bar').offsetWidth;
-        
-        // 根据公告长度动态设置动画时间
-        const duration = Math.max(5, noticeWidth / 50); // 最少5秒，50px每秒的速度
-        noticeContent.style.animation = `marquee ${duration}s linear infinite`;
-    }
-
-    // 处理立即使用按钮点击
-    function handleUseButtonClick() {
-        try {
-            const modal = document.getElementById('prizeModal');
-            const prizeId = modal.dataset.prizeId;
-            
-            if (!prizeId) {
-                throw new Error('找不到奖品信息');
+        // 页面卸载前清理
+        window.addEventListener('beforeunload', function() {
+            if (danmakuSystem) {
+                danmakuSystem.stop();
             }
+        });
+
+        // OpenID处理函数
+        function getUrlParameter(name) {
+            const urlParams = new URLSearchParams(window.location.search);
+            return urlParams.get(name);
+        }
+
+        function storeOpenId() {
+            const openid = getUrlParameter('openid');
             
-            // 获取抽奖数据
+            if (openid) {
+                localStorage.setItem('current_openid', openid);
+                sessionStorage.setItem('current_openid', openid);
+                console.log('OpenID已存储:', openid);
+                return openid;
+            } else {
+                console.log('URL中未找到openid参数');
+                return null;
+            }
+        }
+
+        function getStoredOpenId() {
+            let openid = localStorage.getItem('current_openid');
+            if (!openid) {
+                openid = sessionStorage.getItem('current_openid');
+            }
+            return openid;
+        }
+
+        // 根据openid生成缓存key
+        function getLotteryDataKey(openid) {
+            return openid ? `lotteryData_${openid}` : 'lotteryData_default';
+        }
+
+        function getNoticeDataKey(openid) {
+            return openid ? `noticeData_${openid}` : 'noticeData_default';
+        }
+
+        // 标记优惠券为已使用并更新显示
+        function markPrizeAsUsed(prizeId) {
             const lotteryData = getLotteryData();
             const prize = lotteryData.prizes.find(p => p.id === prizeId);
             
-            if (!prize) {
-                throw new Error('奖品不存在或已被使用');
-            }
-            
-            // 检查是否过期
-            if (prize.expireTime <= Date.now()) {
-                alert('抱歉，该优惠券已过期');
-                closeModal('prizeModal');
-                return;
-            }
-            
-            // 关闭弹窗
-            closeModal('prizeModal');
-            
-            // 跳转到小程序
-            redirectToMiniProgram(prizeId);
-            
-        } catch (error) {
-            console.error('处理过程中出错:', error);
-            alert(`操作失败：${error.message || '请重试'}`);
-        }
-    }
-
-    // 页面加载完成后执行
-    document.addEventListener('DOMContentLoaded', function() {
-        try {
-            console.log('页面加载完成，开始初始化');
-            
-            // 处理sessionkey 
-            const sessionkey = storeSessionKey();
-            if (sessionkey) {
-                console.log('当前用户sessionkey:', sessionkey);
+            if (prize) {
+                prize.used = true;
+                saveLotteryData(lotteryData);
                 
-                // 将sessionkey与用户数据关联
+                // 找到对应的卡片并更新图片
+                const cardIndex = prize.cardIndex;
+                const card = document.querySelector(`[data-index="${cardIndex}"]`);
+                if (card) {
+                    const cardImg = card.querySelector('img');
+                    
+                    if (cardImg) {
+                        let usedImageName;
+                        if (prize.name === '100元优惠券') usedImageName = '100已使用.png';
+                        else if (prize.name === '50元优惠券') usedImageName = '50已使用.png';
+                        else if (prize.name === '20元优惠券') usedImageName = '20已使用.png';
+                        
+                        cardImg.src = `image/${usedImageName}`;
+                        cardImg.alt = prize.name + ' 已使用';
+                        
+                        // 移除点击事件，改变样式
+                        card.classList.add('used');
+                        const newCard = card.cloneNode(true);
+                        card.parentNode.replaceChild(newCard, card);
+                    }
+                }
+            }
+        }
+
+        // webview跳转到小程序
+        function redirectToMiniProgram(prizeId = null) {
+            try {
+                const openid = getStoredOpenId();
                 const lotteryData = getLotteryData();
-                if (!lotteryData.sessionkey) {
-                    lotteryData.sessionkey = sessionkey;
-                    saveLotteryData(lotteryData);
+                
+                // 获取用户的所有有效奖券
+                let userPrizes = lotteryData.prizes.filter(prize => 
+                    !prize.used && prize.expireTime > Date.now()
+                );
+            
+                // 如果指定了特定奖券ID，则优先处理该奖券
+                if (prizeId) {
+                    const specificPrize = lotteryData.prizes.find(p => p.id === prizeId);
+                    if (specificPrize && !specificPrize.used && specificPrize.expireTime > Date.now()) {
+                        userPrizes = [specificPrize, ...userPrizes.filter(p => p.id !== prizeId)];
+                    }
                 }
+                
+                // 根据奖券类型设置对应的布尔值参数
+                let hasCoupon100 = 0;
+                let hasCoupon50 = 0;  
+                let hasCoupon20 = 0;
+                
+                if (userPrizes && userPrizes.length > 0) {
+                    userPrizes.forEach(prize => {
+                        if (prize.name === '100元优惠券') {
+                            hasCoupon100 = 1;
+                        } else if (prize.name === '50元优惠券') {
+                            hasCoupon50 = 1;
+                        } else if (prize.name === '20元优惠券') {
+                            hasCoupon20 = 1;
+                        }
+                    });
+                }
+                
+                // 构建URL参数
+                const params = new URLSearchParams({
+                    type: 'coupon',
+                    coupon100: hasCoupon100,
+                    coupon50: hasCoupon50,
+                    coupon20: hasCoupon20,
+                    openid: openid || ''
+                });
+                
+                const targetUrl = `/packagePay/pay/index?${params.toString()}`;
+                
+                console.log('跳转URL:', targetUrl);
+                console.log('传递参数:', {
+                    type: 'coupon',
+                    coupon100: hasCoupon100,
+                    coupon50: hasCoupon50,
+                    coupon20: hasCoupon20,
+                    openid: openid || ''
+                });
+                
+                // 使用webview跳转
+                if (typeof uni !== 'undefined' && uni.redirectTo) {
+                    uni.redirectTo({
+                        url: targetUrl
+                    });
+                    
+                    console.log('已通过webview跳转到小程序');
+                    
+                    // 跳转成功后标记奖券为已使用
+                    if (prizeId) {
+                        markPrizeAsUsed(prizeId);
+                    }
+                    
+                } else {
+                    console.error('uni webview SDK未加载');
+                    alert('页面配置错误，请在小程序webview中打开');
+                }
+                
+            } catch (error) {
+                console.error('webview跳转失败:', error);
+                alert('跳转失败，请重试');
+            }
+        }
+
+        // UI资源配置
+        const UI_RESOURCES = {
+            cardBackground: "#e5498b",
+            cardFrontIcon: "🎁",
+            flipButtonBackground: "#fef268",
+            flipButtonText: "翻我！",
+            useButtonBackground: "#4dabf7",
+            useButtonText: "立即使用",
+            couponBackgrounds: {
+                '100元优惠券': "#fef268",
+                '50元优惠券': "#fef268",
+                '20元优惠券': "#fef268",
+                '未中奖': "#f0f0f0"
+            },
+            couponImages: {
+                '100元优惠券': null,
+                '50元优惠券': null,
+                '20元优惠券': null,
+            }
+        };
+        
+        // 系统配置
+        const SYSTEM_CONFIG = {
+            couponValidityPeriod: 72 * 60 * 60 * 1000, // 72小时
+        };
+        
+        // 核心抽奖方案配置
+        const DRAW_PATTERNS = [
+            {
+                pattern: ['100元优惠券', '未中奖', '20元优惠券'],
+                probability: 0.15,
+                description: "平衡易得性"
+            },
+            {
+                pattern: ['100元优惠券', '20元优惠券', '未中奖'],
+                probability: 0.5,
+                description: "主导首次成交"
+            },
+            {
+                pattern: ['100元优惠券', '50元优惠券', '未中奖'],
+                probability: 0.3,
+                description: "拉动中等客单价"
+            },
+            {
+                pattern: ['100元优惠券', '未中奖', '50元优惠券'],
+                probability: 0.05,
+                description: "保留阶梯感"
+            }
+        ];
+
+        // 优惠券配置
+        const COUPONS = {
+            '100元优惠券': {
+                name: '100元优惠券',
+                value: 100,
+                color: '#e5498b'
+            },
+            '50元优惠券': {
+                name: '50元优惠券',
+                value: 50,
+                color: '#4dabf7'
+            },
+            '20元优惠券': {
+                name: '20元优惠券',
+                value: 20,
+                color: '#ffa500'
+            },
+            '未中奖': {
+                name: '未中奖',
+                value: 0,
+                color: '#999'
+            }
+        };
+
+        // 初始化本地存储 - 按openid隔离
+        function initLocalStorage() {
+            const openid = getStoredOpenId();
+            const lotteryDataKey = getLotteryDataKey(openid);
+            const noticeDataKey = getNoticeDataKey(openid);
+            
+            if (!localStorage.getItem(lotteryDataKey)) {
+                const selectedPatternIndex = selectRandomPattern();
+                
+                const lotteryData = {
+                    userId: 'user_' + Date.now() + Math.random().toString(36).substr(2, 5),
+                    openid: openid,
+                    drawCount: 0,
+                    chances: 3,
+                    drawPattern: DRAW_PATTERNS[selectedPatternIndex].pattern,
+                    patternDescription: DRAW_PATTERNS[selectedPatternIndex].description,
+                    cards: Array(9).fill(false),
+                    cardResults: Array(9).fill(null),
+                    drawnCards: [],
+                    prizes: [],
+                    lastUpdated: Date.now()
+                };
+                
+                localStorage.setItem(lotteryDataKey, JSON.stringify(lotteryData));
+                console.log(`为openid: ${openid} 创建了新的抽奖数据`);
             } else {
-                // 尝试从本地缓存读取
-                const storedSessionKey = getStoredSessionKey();
-                if (storedSessionKey) {
-                    console.log('从缓存读取到sessionkey:', storedSessionKey);
+                console.log(`为openid: ${openid} 读取到已有的抽奖数据`);
+            }
+            
+            if (!localStorage.getItem(noticeDataKey)) {
+                const notices = [
+                    "用户154****654在6分钟前抽中100元优惠券",
+                    "用户138****321在10分钟前抽中50元优惠券",
+                    "用户167****982在15分钟前抽中20元优惠券",
+                    "用户135****876在18分钟前抽中50元优惠券"
+                ];
+                localStorage.setItem(noticeDataKey, JSON.stringify(notices));
+            }
+        }
+
+        // 随机选择一个抽奖模式
+        function selectRandomPattern() {
+            const random = Math.random();
+            let cumulativeProbability = 0;
+            
+            for (let i = 0; i < DRAW_PATTERNS.length; i++) {
+                cumulativeProbability += DRAW_PATTERNS[i].probability;
+                if (random < cumulativeProbability) {
+                    return i;
                 }
             }
             
-            // 初始化本地存储
-            initLocalStorage();
+            return 0;
+        }
+
+        // 获取抽奖数据 - 按openid隔离
+        function getLotteryData() {
+            try {
+                const openid = getStoredOpenId();
+                const lotteryDataKey = getLotteryDataKey(openid);
+                const data = localStorage.getItem(lotteryDataKey);
+                
+                if (data) {
+                    return JSON.parse(data);
+                } else {
+                    return initDefaultLotteryData();
+                }
+            } catch (e) {
+                console.error('获取抽奖数据出错:', e);
+                return initDefaultLotteryData();
+            }
+        }
+
+        // 创建默认抽奖数据
+        function initDefaultLotteryData() {
+            const selectedPatternIndex = selectRandomPattern();
+            const openid = getStoredOpenId();
             
-            // 应用背景图(如果有)
-            if (UI_RESOURCES.headerBackground) {
-                const header = document.querySelector('.header');
-                header.style.backgroundImage = `url(${UI_RESOURCES.headerBackground})`;
-                header.innerHTML = ''; // 清除文字
+            const lotteryData = {
+                userId: 'user_' + Date.now() + Math.random().toString(36).substr(2, 5),
+                openid: openid,
+                drawCount: 0,
+                chances: 3,
+                drawPattern: DRAW_PATTERNS[selectedPatternIndex].pattern,
+                patternDescription: DRAW_PATTERNS[selectedPatternIndex].description,
+                cards: Array(9).fill(false),
+                cardResults: Array(9).fill(null),
+                drawnCards: [],
+                prizes: [],
+                lastUpdated: Date.now()
+            };
+            
+            const lotteryDataKey = getLotteryDataKey(openid);
+            localStorage.setItem(lotteryDataKey, JSON.stringify(lotteryData));
+            return lotteryData;
+        }
+
+        // 保存抽奖数据 - 按openid隔离
+        function saveLotteryData(data) {
+            const openid = getStoredOpenId();
+            const lotteryDataKey = getLotteryDataKey(openid);
+            localStorage.setItem(lotteryDataKey, JSON.stringify(data));
+        }
+
+        // 获取当前抽奖结果
+        function getCurrentDrawResult() {
+            const lotteryData = getLotteryData();
+            const currentDraw = lotteryData.drawCount;
+            
+            if (currentDraw >= lotteryData.chances) {
+                return null;
             }
             
-            // 创建九宫格卡片
-            createCards();
+            return lotteryData.drawPattern[currentDraw];
+        }
+
+        // 处理抽奖
+        function handleDraw(cardIndex) {
+            const lotteryData = getLotteryData();
             
-            // 更新通知显示
-            updateNoticeDisplay();
+            if (lotteryData.drawCount >= lotteryData.chances) {
+                alert('抽奖次数已用完！');
+                return null;
+            }
             
-            // 绑定活动规则按钮点击事件
-            document.getElementById('rulesBtn').addEventListener('click', function() {
-                document.getElementById('rulesModal').style.display = 'flex';
+            if (lotteryData.cards[cardIndex]) {
+                alert('这张卡片已经翻开过了！');
+                return null;
+            }
+            
+            const result = getCurrentDrawResult();
+            
+            lotteryData.cards[cardIndex] = true;
+            lotteryData.drawnCards.push(cardIndex);
+            lotteryData.cardResults[cardIndex] = result;
+            lotteryData.drawCount++;
+            
+            if (result !== '未中奖') {
+                const prize = {
+                    id: `prize_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
+                    cardIndex: cardIndex,
+                    name: result,
+                    value: COUPONS[result].value,
+                    timestamp: Date.now(),
+                    expireTime: Date.now() + SYSTEM_CONFIG.couponValidityPeriod,
+                    used: false
+                };
+                
+                lotteryData.prizes.push(prize);
+                addDrawNotice(result);
+            }
+            
+            lotteryData.lastUpdated = Date.now();
+            saveLotteryData(lotteryData);
+            
+            return {
+                result: result,
+                isWin: result !== '未中奖',
+                remainingChances: lotteryData.chances - lotteryData.drawCount,
+                prize: result !== '未中奖' ? lotteryData.prizes[lotteryData.prizes.length - 1] : null
+            };
+        }
+
+        // 添加抽奖通知 - 按openid隔离
+        function addDrawNotice(prizeName) {
+            try {
+                const openid = getStoredOpenId();
+                const noticeDataKey = getNoticeDataKey(openid);
+                const notices = JSON.parse(localStorage.getItem(noticeDataKey)) || [];
+                const userPhone = generateRandomPhone();
+                const timeMinutes = Math.floor(Math.random() * 5) + 1;
+                
+                notices.unshift(`用户${userPhone}在${timeMinutes}分钟前抽中${prizeName}`);
+                
+                while (notices.length > 10) {
+                    notices.pop();
+                }
+                
+                localStorage.setItem(noticeDataKey, JSON.stringify(notices));
+                
+                // 更新弹幕系统的消息，而不是创建静态元素
+                updateDanmakuMessages();
+            } catch (e) {
+                console.error('添加通知出错:', e);
+            }
+        }
+
+        // 生成随机手机号
+        function generateRandomPhone() {
+            const prefix = Math.floor(Math.random() * 900) + 100;
+            const suffix = Math.floor(Math.random() * 900) + 100;
+            return `${prefix}****${suffix}`;
+        }
+
+        // 更新弹幕消息 - 替换原来的updateDanmakuDisplay
+        function updateDanmakuMessages() {
+            try {
+                const openid = getStoredOpenId();
+                const noticeDataKey = getNoticeDataKey(openid);
+                const notices = JSON.parse(localStorage.getItem(noticeDataKey)) || [];
+                
+                // 更新弹幕系统的消息
+                if (danmakuSystem && notices.length > 0) {
+                    danmakuSystem.updateMessages(notices);
+                }
+            } catch (e) {
+                console.error('更新弹幕消息出错:', e);
+            }
+        }
+
+        // 删除原来的updateDanmakuDisplay和createDanmakuItem函数
+        
+        // 检查openid是否发生变化
+        function checkOpenIdChange() {
+            const currentOpenId = getUrlParameter('openid') || getStoredOpenId();
+            const storedOpenId = getStoredOpenId();
+            
+            if (currentOpenId && storedOpenId && currentOpenId !== storedOpenId) {
+                console.log(`检测到openid变化: ${storedOpenId} -> ${currentOpenId}`);
+                // 清空当前显示，为新用户准备
+                localStorage.setItem('current_openid', currentOpenId);
+                sessionStorage.setItem('current_openid', currentOpenId);
+                
+                // 重新初始化
+                initLocalStorage();
+                createCards();
+                updateDanmakuMessages(); // 替换原来的updateDanmakuDisplay
+                
+                return true;
+            }
+            
+            return false;
+        }
+
+        // 创建九宫格卡片
+        function createCards() {
+            try {
+                const gridContainer = document.getElementById('cardGrid');
+                if (!gridContainer) {
+                    console.warn('cardGrid元素未找到，延迟重试');
+                    setTimeout(createCards, 100);
+                    return;
+                }
+                
+                gridContainer.innerHTML = '';
+                
+                const lotteryData = getLotteryData();
+                
+                for (let i = 0; i < 9; i++) {
+                    const card = document.createElement('div');
+                    card.className = 'card';
+                    card.dataset.index = i;
+                    
+                    const cardImg = document.createElement('img');
+                    
+                    if (lotteryData.cards[i]) {
+                        // 卡片已翻开
+                        const result = lotteryData.cardResults[i];
+                        
+                        if (result && result !== '未中奖') {
+                            const prize = lotteryData.prizes.find(p => p.cardIndex === i);
+                            const isExpired = !prize || prize.used || prize.expireTime <= Date.now();
+                            
+                            // 根据中奖结果和使用状态选择对应的图片
+                            let imageName;
+                            if (isExpired) {
+                                if (result === '100元优惠券') imageName = '100已使用.png';
+                                else if (result === '50元优惠券') imageName = '50已使用.png';
+                                else if (result === '20元优惠券') imageName = '20已使用.png';
+                                card.classList.add('used');
+                            } else {
+                                if (result === '100元优惠券') imageName = '100立即使用.png';
+                                else if (result === '50元优惠券') imageName = '50立即使用.png';
+                                else if (result === '20元优惠券') imageName = '20立即使用.png';
+                            }
+                            
+                            cardImg.src = `image/${imageName}`;
+                            cardImg.alt = result;
+                            
+                            if (!isExpired) {
+                                cardImg.dataset.prizeId = prize.id;
+                                card.addEventListener('click', function(e) {
+                                    const prizeId = cardImg.getAttribute('data-prize-id');
+                                    redirectToMiniProgram(prizeId);
+                                });
+                            }
+                        } else {
+                            // 未中奖
+                            cardImg.src = 'image/没中奖.png';
+                            cardImg.alt = '未中奖';
+                        }
+                    } else {
+                        // 卡片未翻开，显示翻奖封面
+                        cardImg.src = 'image/翻奖封面.png';
+                        cardImg.alt = '翻奖卡片';
+                        card.addEventListener('click', handleCardClick);
+                    }
+                    
+                    card.appendChild(cardImg);
+                    gridContainer.appendChild(card);
+                }
+                
+                const chanceElement = document.getElementById('chanceCount');
+                if (chanceElement) {
+                    chanceElement.textContent = Math.max(0, lotteryData.chances - lotteryData.drawCount);
+                }
+                    
+            } catch (e) {
+                console.error('创建卡片出错:', e);
+                // 如果出错，清除当前用户的数据并重新初始化
+                const openid = getStoredOpenId();
+                const lotteryDataKey = getLotteryDataKey(openid);
+                localStorage.removeItem(lotteryDataKey);
+                initLocalStorage();
+                setTimeout(createCards, 100);
+            }
+        }
+
+        // 处理卡片点击事件
+        function handleCardClick(event) {
+            const card = event.currentTarget;
+            const cardIndex = parseInt(card.dataset.index);
+            
+            const drawResult = handleDraw(cardIndex);
+            
+            if (!drawResult) return;
+            
+            // 移除点击事件
+            card.removeEventListener('click', handleCardClick);
+            
+            // 更新剩余次数显示
+            const chanceElement = document.getElementById('chanceCount');
+            if (chanceElement) {
+                chanceElement.textContent = drawResult.remainingChances;
+            }
+            
+            // 获取卡片中的图片元素
+            const cardImg = card.querySelector('img');
+            
+            // 如果中奖，立即显示弹窗
+            if (drawResult.isWin) {
+                showPrizeModal(drawResult.prize);
+                
+                // 延迟更换卡片图片，让用户能透过弹窗看到变化
+                setTimeout(() => {
+                    let imageName;
+                    if (drawResult.result === '100元优惠券') imageName = '100立即使用.png';
+                    else if (drawResult.result === '50元优惠券') imageName = '50立即使用.png';
+                    else if (drawResult.result === '20元优惠券') imageName = '20立即使用.png';
+                    
+                    cardImg.src = `image/${imageName}`;
+                    cardImg.alt = drawResult.result;
+                    cardImg.dataset.prizeId = drawResult.prize.id;
+                    
+                    // 添加新的点击事件用于跳转
+                    card.addEventListener('click', function(e) {
+                        const prizeId = cardImg.getAttribute('data-prize-id');
+                        redirectToMiniProgram(prizeId);
+                    });
+                }, 300);
+            } else {
+                // 未中奖，稍微延迟显示
+                setTimeout(() => {
+                    cardImg.src = 'image/没中奖.png';
+                    cardImg.alt = '未中奖';
+                    
+                    setTimeout(() => {
+                        const noPrizeModal = document.getElementById('noPrizeModal');
+                        if (noPrizeModal) {
+                            noPrizeModal.style.display = 'flex';
+                        }
+                    }, 500);
+                }, 300);
+            }
+        }
+
+        // 显示中奖弹窗
+        function showPrizeModal(prize) {
+            const modal = document.getElementById('prizeModal');
+            const prizeContent = document.getElementById('prizeContent');
+            
+            if (!modal || !prizeContent) return;
+            
+            // 获取使用条件文字
+            let usageText = '';
+            if (prize.name === '100元优惠券') usageText = '满150可用';
+            else if (prize.name === '50元优惠券') usageText = '满100可用';
+            else if (prize.name === '20元优惠券') usageText = '满39可用';
+            
+            // 创建整个图片作为可点击区域，用span控制货币符号大小
+            prizeContent.innerHTML = `
+                <div class="prize-card" onclick="handlePrizeCardClick()">
+                    <div class="prize-amount">${COUPONS[prize.name].value}<span class="currency-symbol">¥</span></div>
+                    <div class="usage-condition">${usageText}</div>
+                    <div class="validity">有效期还剩：<span class="timer" id="couponTimer">71:59:59</span></div>
+                </div>
+            `;
+            
+            modal.style.display = 'flex';
+            startCountdown(prize.expireTime);
+            modal.dataset.prizeId = prize.id;
+        }
+
+        // 处理弹窗卡片点击事件
+        function handlePrizeCardClick() {
+            const modal = document.getElementById('prizeModal');
+            const prizeId = modal.dataset.prizeId;
+            
+            if (prizeId) {
+                closeModal('prizeModal');
+                redirectToMiniProgram(prizeId);
+            }
+        }
+
+        // 启动优惠券倒计时
+        function startCountdown(expireTime) {
+            let timeLeft = Math.max(0, Math.floor((expireTime - Date.now()) / 1000));
+            const timerElement = document.getElementById('couponTimer');
+            
+            if (window.countdownInterval) {
+                clearInterval(window.countdownInterval);
+            }
+            
+            const updateTimer = () => {
+                if (timeLeft <= 0) {
+                    clearInterval(window.countdownInterval);
+                    closeModal('prizeModal');
+                    checkPrizeExpiration();
+                    return;
+                }
+                
+                const hours = Math.floor(timeLeft / 3600);
+                const minutes = Math.floor((timeLeft % 3600) / 60);
+                const seconds = timeLeft % 60;
+                
+                if (timerElement) {
+                    timerElement.textContent = 
+                        `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+                }
+                
+                timeLeft--;
+            };
+            
+            updateTimer();
+            window.countdownInterval = setInterval(updateTimer, 1000);
+        }
+
+        // 检查奖品过期状态
+        function checkPrizeExpiration() {
+            const lotteryData = getLotteryData();
+            const now = Date.now();
+            let hasExpired = false;
+            
+            lotteryData.prizes.forEach(prize => {
+                if (!prize.used && prize.expireTime <= now) {
+                    prize.expired = true;
+                    hasExpired = true;
+                }
             });
             
-            // 绑定立即使用按钮点击事件
-            document.getElementById('useBtn').addEventListener('click', handleUseButtonClick);
-            
-            console.log('初始化完成');
-        } catch (e) {
-            console.error('初始化过程出错:', e);
+            if (hasExpired) {
+                saveLotteryData(lotteryData);
+                createCards();
+            }
         }
-    });
+
+        // 关闭弹窗
+        function closeModal(modalId) {
+            const modal = document.getElementById(modalId);
+            if (modal) {
+                modal.style.display = 'none';
+            }
+            
+            if (modalId === 'prizeModal' && window.countdownInterval) {
+                clearInterval(window.countdownInterval);
+            }
+        }
+
+        // 页面加载完成后执行
+        document.addEventListener('DOMContentLoaded', function() {
+            try {
+                console.log('页面加载完成，开始初始化');
+                
+                // 首先检查openid是否发生变化
+                const hasOpenIdChanged = checkOpenIdChange();
+                
+                const openid = storeOpenId();
+                if (openid) {
+                    console.log('当前用户openid:', openid);
+                    
+                    const lotteryData = getLotteryData();
+                    if (!lotteryData.openid) {
+                        lotteryData.openid = openid;
+                        saveLotteryData(lotteryData);
+                    }
+                } else {
+                    const storedOpenId = getStoredOpenId();
+                    if (storedOpenId) {
+                        console.log('从缓存读取到openid:', storedOpenId);
+                    }
+                }
+                
+                // 如果openid没有变化，才需要初始化
+                if (!hasOpenIdChanged) {
+                    initLocalStorage();
+                    createCards();
+                    updateDanmakuMessages(); // 替换原来的updateDanmakuDisplay
+                }
+                
+                // 规则按钮点击事件
+                const rulesBtn = document.getElementById('rulesBtn');
+                if (rulesBtn) {
+                    rulesBtn.addEventListener('click', function() {
+                        const rulesModal = document.getElementById('rulesModal');
+                        if (rulesModal) {
+                            rulesModal.style.display = 'flex';
+                        }
+                    });
+                }
+                
+                // 会员权益按钮点击事件
+                const memberBtn = document.getElementById('memberBtn');
+                if (memberBtn) {
+                    memberBtn.addEventListener('click', function() {
+                        const memberModal = document.getElementById('memberModal');
+                        if (memberModal) {
+                            memberModal.style.display = 'flex';
+                        }
+                    });
+                }
+                
+                console.log('初始化完成');
+            } catch (e) {
+                console.error('初始化过程出错:', e);
+            }
+        });
     </script>
 </body>
 </html>
